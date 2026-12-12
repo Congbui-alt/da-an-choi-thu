@@ -1,0 +1,33 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="-240 -240 480 480">
+<rect x="-240" y="-240" width="480" height="480" rx="60" fill="#0b0b0d"/>
+<defs>
+ <radialGradient id="moon" cx="45%" cy="40%" r="60%">
+  <stop offset="0" stop-color="#f4ead2"/><stop offset=".7" stop-color="#cfc2a3"/><stop offset="1" stop-color="#8c8270"/>
+ </radialGradient>
+ <radialGradient id="glow" cx="50%" cy="50%" r="50%">
+  <stop offset=".55" stop-color="#e8dcc0" stop-opacity=".18"/><stop offset="1" stop-color="#e8dcc0" stop-opacity="0"/>
+ </radialGradient>
+ <linearGradient id="blood" x1="0" y1="0" x2="0" y2="1">
+  <stop offset="0" stop-color="#8f0f14"/><stop offset="1" stop-color="#c3161c"/>
+ </linearGradient>
+</defs>
+<defs><g id="emblem">
+ 
+ <circle cx="0" cy="0" r="150" fill="url(#moon)"/>
+ <!-- craters -->
+ <circle cx="-62" cy="-48" r="18" fill="#000" opacity=".06"/>
+ <circle cx="70" cy="40" r="26" fill="#000" opacity=".05"/>
+ <circle cx="40" cy="-80" r="10" fill="#000" opacity=".06"/>
+ <!-- keyhole -->
+ <circle cx="0" cy="-30" r="44" fill="#0b0b0d"/>
+ <path d="M-22 -2 L-40 88 L40 88 L22 -2 Z" fill="#0b0b0d"/>
+ <!-- blood drip from keyhole -->
+ <path d="M-6 88 C-6 120 -4 140 -4 158 C-4 170 6 170 6 158 C6 140 8 118 8 88 Z" fill="url(#blood)"/>
+ <path d="M1 168 C-8 182 -12 190 -12 196 A13 13 0 0 0 14 196 C14 190 10 182 1 168 Z" fill="#c3161c"/>
+ <!-- thin ring -->
+ <circle cx="0" cy="0" r="172" fill="none" stroke="#c9b98f" stroke-width="2" opacity=".55"/>
+ <circle cx="0" cy="0" r="180" fill="none" stroke="#c9b98f" stroke-width="1" opacity=".3" stroke-dasharray="2 9"/>
+</g></defs>
+<use href="#emblem" transform="translate(0 -12) scale(1.12)"/>
+
+</svg>
