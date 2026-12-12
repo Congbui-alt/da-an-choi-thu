@@ -1,0 +1,174 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta name="robots" content="noindex, nofollow">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>DẠ ÁN – Mỗi đêm một kẻ nói dối</title>
+<meta name="description" content="Kịch bản sát trực tuyến: mỗi người một vai, một bí mật. Quản trò tự động có giọng dẫn truyện.">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="DẠ ÁN">
+<meta property="og:title" content="DẠ ÁN – Mỗi đêm một kẻ nói dối">
+<meta property="og:description" content="Kịch bản sát trực tuyến: mỗi người một vai, một bí mật. Vào phòng cùng nhóm để bắt đầu.">
+<meta property="og:url" content="https://danghoangtnh-lab.github.io/kichbansat/p-10d8a3fe91/">
+<meta property="og:image" content="https://danghoangtnh-lab.github.io/kichbansat/p-10d8a3fe91/logo/og-da-an.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:image" content="https://danghoangtnh-lab.github.io/kichbansat/p-10d8a3fe91/logo/og-da-an.png">
+<link rel="icon" type="image/svg+xml" href="logo/favicon.svg">
+<link rel="icon" type="image/png" sizes="32x32" href="logo/favicon-32.png">
+<link rel="apple-touch-icon" href="logo/apple-touch-icon.png">
+<meta name="theme-color" content="#0b0b0d">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700&family=Playfair+Display:ital,wght@0,500;0,600;0,700;1,500&display=swap&subset=vietnamese" rel="stylesheet">
+<link rel="stylesheet" href="style.css?v=202612121200">
+</head>
+<body>
+<canvas id="rain"></canvas>
+<div id="vignette"></div>
+<div id="grain"></div>
+<div id="black"></div>
+<div id="flash"></div>
+
+<div id="app">
+  <!-- ========== TRANG CHỦ ========== -->
+  <section id="home">
+    <div class="hero">
+      <div class="kicker"><span class="age18" title="Nội dung có yếu tố án mạng, kinh dị. Dành cho người từ 18 tuổi.">18+</span> Kịch bản sát trực tuyến</div>
+      <h1 id="heroTitle">Ai đã giết<br>ông chủ đồn điền?</h1>
+      <p>Mỗi người nhận một vai, một bí mật, một khoảng thời gian không ai làm chứng. Quản trò là máy: tự kể chuyện, đếm giờ, phát manh mối và tính điểm.</p>
+      <div class="donate-top"><button class="btn gold" data-act="donate">☕ Ủng hộ tác giả</button><span class="dim">Chơi vui thì mời tác giả ly cà phê để có thêm vụ án mới nhé.</span></div>
+    </div>
+    <div class="panel case-picker" id="casePicker" hidden></div>
+    <div class="sanh" id="sanh" hidden></div>
+    <div class="home-grid">
+      <div class="panel case-card" id="caseCard"></div>
+      <div class="panel join-box">
+        <div>
+          <label for="nameIn">Tên của bạn</label>
+          <input id="nameIn" class="input" maxlength="24" placeholder="Ví dụ: Hoàng" autocomplete="nickname">
+        </div>
+        <button class="btn primary" id="createBtn">Tạo phòng mới</button>
+        <div class="or">HOẶC</div>
+        <div class="row">
+          <input id="codeIn" class="input code-input grow" maxlength="8" placeholder="MÃ PHÒNG" autocomplete="off">
+          <button class="btn gold" id="joinBtn">Vào phòng</button>
+        </div>
+        <button class="btn ghost small" id="resumeBtn" hidden></button>
+        <div class="sound-test muted">
+          🎧 Nên đeo tai nghe. <button class="btn small ghost" id="testSound">Thử âm thanh</button>
+          <div id="voiceNote" class="dim"></div>
+        </div>
+        <div id="homeErr" style="color:#ff7b7b"></div>
+      </div>
+    </div>
+    <div class="panel lobby-box" id="lobbyBox">
+      <div class="row" style="justify-content:space-between;flex-wrap:wrap;gap:8px">
+        <b>Danh sách phòng</b>
+        <span class="dim" id="lobbyStats" style="font-size:13px">Đang đếm người truy cập…</span>
+      </div>
+      <div id="lobbyRooms" class="lobby-rooms"><p class="dim" style="font-size:13px;margin:8px 0 0">Chưa có phòng nào đang mở. Tạo phòng mới để người khác vào ghép cùng nhé.</p></div>
+    </div>
+    <div class="panel how">
+      <b>Cách chơi</b>
+      <ol>
+        <li>Một người bấm <b>Tạo phòng mới</b> và gửi mã phòng (hoặc đường link) cho bạn bè. Máy người tạo phòng đóng vai quản trò, nên cần mở trang suốt ván chơi.</li>
+        <li>Mỗi người chọn một nhân vật. Vụ án cần đủ số người theo kịch bản.</li>
+        <li>Quản trò tự dẫn qua các vòng: nghe kể chuyện, đọc kịch bản riêng, khai báo, lục soát, thảo luận, bỏ phiếu và phục bàn.</li>
+        <li>Vào phòng là nghe được cả bàn. Muốn nói thì bấm nút micro 🎙 trên thanh đầu (hoặc phím M), bật tắt lúc nào tùy bạn. Nên đeo tai nghe. Khung trò chuyện dùng để nhắn riêng và lưu lời khai.</li>
+      </ol>
+    </div>
+    <p class="dim" style="text-align:center;font-size:12px;margin-top:18px">Giọng đọc: <a href="https://elevenlabs.io" target="_blank" rel="noopener">ElevenLabs</a></p>
+  </section>
+
+  <!-- ========== PHÒNG CHƠI ========== -->
+  <section id="room" hidden>
+    <header id="topbar">
+      <div class="brand"><span id="caseBrand">Hoa Sứ</span><small id="caseTitleSmall"></small></div>
+      <div class="phase-box">
+        <div class="phase-name" id="phaseName">Phòng chờ</div>
+        <div class="phase-scene" id="phaseScene"></div>
+        <div class="steps" id="steps"></div>
+      </div>
+      <div id="timer"></div>
+      <button class="code-pill" id="codePill" title="Bấm để chép đường link mời"></button>
+      <span class="net-dot" id="netDot" title="Kết nối"></span>
+      <button class="btn small mic-btn" id="micBtn" title="Bật/tắt micro (phím M)" hidden>🎙✕</button>
+      <button class="btn small" id="muteAllBtn" title="Tắt/bật toàn bộ âm thanh game">🔈 Tắt tiếng</button>
+      <button class="btn small" id="soundBtn" title="Chỉnh âm thanh">🔊</button>
+      <button class="btn small" id="leaveBtn" title="Rời phòng, về trang chủ">🚪<span class="mute-txt"> Rời phòng</span></button>
+      <div id="hostCtl" class="row" hidden>
+        <button class="btn small" id="pauseBtn">⏸</button>
+        <button class="btn small" id="addBtn" title="Thêm 5 phút">+5'</button>
+        <button class="btn small" id="nextBtn" title="Sang vòng sau">⏭</button>
+      </div>
+    </header>
+    <div class="panel audio-pop" id="audioPop" hidden>
+      <label>Âm lượng <input type="range" id="volIn" min="0" max="1" step="0.05"></label>
+      <label>Tiếng mưa nền <input type="range" id="ambIn" min="0" max="1" step="0.05"></label>
+      <label>Giọng dẫn truyện <input type="checkbox" id="voiceIn"></label>
+      <label>Tốc độ đọc <input type="range" id="rateIn" min="0.7" max="1.3" step="0.05"></label>
+      <div class="dim" id="voiceInfo"></div>
+      <button class="btn small" id="replayBtn">Nghe lại lời dẫn vòng này</button>
+    </div>
+    <div id="spot" class="panel" hidden></div>
+    <div id="layout">
+      <div id="main">
+        <nav id="tabs"></nav>
+        <div id="content" class="panel"></div>
+      </div>
+      <aside id="side">
+        <div id="voicebar" class="panel" hidden></div>
+        <div id="players" class="panel"></div>
+        <div id="chatbox" class="panel">
+          <div id="chatlog"></div>
+          <form id="chatform">
+            <select id="chatTo" title="Gửi tới"></select>
+            <input id="chatIn" class="input" maxlength="600" placeholder="Nhắn cho cả bàn…" autocomplete="off">
+            <button class="btn small" type="submit">Gửi</button>
+          </form>
+        </div>
+      </aside>
+    </div>
+  </section>
+</div>
+
+<div id="subtitle"></div>
+<div id="toast"></div>
+<div id="overlay" class="overlay" hidden></div>
+
+<div id="donate" class="donate" hidden>
+  <div class="panel donate-box">
+    <button class="btn small ghost donate-x" data-act="donateClose" aria-label="Đóng">✕</button>
+    <h3 style="margin:0 0 4px">☕ Mời tác giả ly cà phê</h3>
+    <p class="muted" style="margin:0 0 10px;font-size:14px">Mỗi ly cà phê là thêm động lực viết vụ án tiếp theo. Quét mã bằng app ngân hàng bất kỳ.</p>
+    <img src="images/ung-ho/qr.jpg?v=1m" alt="Mã QR chuyển khoản Vietcombank" class="donate-qr">
+    <div class="donate-acc"><span>Vietcombank · DANG DINH HOANG</span><b>1027554055</b></div>
+    <button class="btn small" data-act="copyAcc">Chép số tài khoản</button>
+  </div>
+</div>
+<div id="zalo" class="donate" hidden>
+  <div class="panel donate-box">
+    <h3 style="margin:0 0 4px">🔔 Sắp ra mắt kịch bản mới!</h3>
+    <p class="muted" style="margin:0 0 10px;font-size:14px">Vào nhóm Zalo của Mê Trinh Thám để biết vụ án mới sớm nhất, rủ bạn ghép phòng và góp ý cho tác giả. Quét mã bằng Zalo, hoặc bấm nút nếu bạn đang dùng điện thoại.</p>
+    <img src="images/zalo-qr.png?v=1m" alt="Mã QR nhóm Zalo" class="donate-qr" style="image-rendering:pixelated">
+    <div class="actions" style="justify-content:center;margin-top:6px"><a class="btn gold" href="https://zalo.me/g/bk6z4ys72zlgbojlew9q" target="_blank" rel="noopener">Mở nhóm Zalo</a><button class="btn ghost" id="zaloClose">Đóng</button></div>
+  </div>
+</div>
+<script src="vendor/peerjs.min.js"></script>
+<script>window.Peer || document.write('<script src="https://cdn.jsdelivr.net/npm/peerjs@1.5.5/dist/peerjs.min.js"><\/script>')</script>
+<script src="slots.js?v=202612110800"></script>
+<script src="cases/list.js?v=1796913576"></script>
+<script src="engine.js?v=202612121200"></script>
+<script src="map.js?v=202612072200m"></script>
+<script src="audio.js?v=202612121200"></script>
+<script src="config.js?v=202612102045m"></script>
+<script src="net.js?v=202612072200m"></script>
+<script src="lobby.js?v=202612072200m"></script>
+<script src="voice.js?v=202612072200m"></script>
+<script src="voice-lk.js?v=202612072200m"></script>
+<script src="app.js?v=202612121200"></script>
+</body>
+</html>
