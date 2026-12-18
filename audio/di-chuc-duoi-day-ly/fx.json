@@ -3,6 +3,7 @@
  "voice": {
   "old": "speaker"
  },
+ "voiceSpeed": true,
  "sfx": {
   "glassSet": {
    "p": [

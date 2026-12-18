@@ -14,7 +14,7 @@
     manifestReady = fetch(voiceBase + "manifest.json", { cache: "no-cache" }).then((r) => (r.ok ? r.json() : {})).then((m) => { manifest = m || {}; }).catch(() => {});
     // hiệu ứng + nhạc nền bằng file thật (audio/<vụ>/fx.json); vụ không có file này giữ âm thanh tự tạo
     fetch(voiceBase + "fx.json", { cache: "no-cache" }).then((r) => (r.ok ? r.json() : null)).then((m) => {
-      if (!m) return; fx = { sfx: m.sfx || {}, amb: m.amb || {}, voice: m.voice || {}, v: m.v || "1" };
+      if (!m) return; fx = { sfx: m.sfx || {}, amb: m.amb || {}, voice: m.voice || {}, v: m.v || "1", voiceSpeed: !!m.voiceSpeed };
       if (ctx) preloadFx();
       if (ctx && amb.name && fx.amb[amb.name]) { const n = amb.name; amb.name = null; setAmbience(n); } // đang phát nền tự tạo: chuyển sang file
     }).catch(() => {});
@@ -98,8 +98,41 @@
     hp.connect(mid); mid.connect(sh); sh.connect(lp); lp.connect(g); g.connect(voiceBus);
     return (speakerIn = hp);
   }
+  // Đổi tốc độ giọng mp3 mà không đổi độ cao giọng (WSOLA): cắt thành khung 40 ms chồng nhau,
+  // mỗi khung dịch nhẹ (±10 ms) cho khớp sóng với khung trước nên không nghe tiếng rè, tiếng vọng.
+  const stretchCache = {};
+  function stretch(buf, r) {
+    const sr = buf.sampleRate, W = Math.round(sr * 0.04) & ~1, Hs = W / 2, D = Math.round(sr * 0.01);
+    const len = buf.length, outLen = Math.floor(len / r), C = buf.numberOfChannels;
+    const out = ctx.createBuffer(C, outLen, sr), x0 = buf.getChannelData(0);
+    const win = new Float32Array(W); for (let i = 0; i < W; i++) win[i] = 0.5 - 0.5 * Math.cos((2 * Math.PI * i) / W);
+    const outs = [], ins = []; for (let c = 0; c < C; c++) { outs.push(out.getChannelData(c)); ins.push(buf.getChannelData(c)); }
+    let prev = 0;
+    for (let k = 0, o = 0; o < outLen; k++, o += Hs) {
+      let best = Math.min(Math.round(k * Hs * r), Math.max(0, len - W));
+      if (k > 0) {
+        const nat = prev + Hs, target = best; let bestScore = -Infinity;
+        for (let d = -D; d <= D; d += 3) {
+          const c = target + d; if (c < 0 || c + W > len || nat + W > len) continue;
+          let sc = 0; for (let i = 0; i < W; i += 8) sc += x0[c + i] * x0[nat + i];
+          if (sc > bestScore) { bestScore = sc; best = c; }
+        }
+      }
+      for (let c = 0; c < C; c++) { const a = ins[c], b = outs[c]; for (let i = 0; i < W && o + i < outLen && best + i < len; i++) b[o + i] += a[best + i] * win[i]; }
+      prev = best;
+    }
+    return out;
+  }
+  function voiceBuf(id, buf) {
+    const r = fx && fx.voiceSpeed ? settings.rate : 1; // vụ có fx.json { voiceSpeed: true }: thanh "Tốc độ đọc" áp cho cả giọng mp3
+    if (Math.abs(r - 1) < 0.01) return buf;
+    const k = id + "@" + r;
+    if (!stretchCache[k]) { Object.keys(stretchCache).forEach((x) => { if (!x.startsWith(id + "@")) return; delete stretchCache[x]; }); stretchCache[k] = stretch(buf, r); }
+    return stretchCache[k];
+  }
   function playFile(id, opts) {
-    return loadBuf(id).then((buf) => new Promise((resolve) => {
+    return loadBuf(id).then((buf0) => new Promise((resolve) => {
+      const buf = voiceBuf(id, buf0);
       if (curSrc) try { curSrc.stop(); } catch (e) {}
       const fxName = fx && opts && opts.voice && fx.voice[opts.voice]; // vụ có fx.json: { voice: { old: "speaker" } }
       const s = ctx.createBufferSource(); s.buffer = buf; s.connect(fxName === "speaker" ? speakerChain() : voiceBus); curSrc = s;
@@ -109,9 +142,10 @@
     }));
   }
   const amb = { name: null, nodes: [], timers: [] };
-  const settings = { volume: 0.8, voice: true, rate: 0.92, amb: 0.6, muted: false };
+  const settings = { volume: 0.8, voice: true, rate: 1.25, amb: 0.6, muted: false };
   const ambLevel = () => 0.55 * settings.amb;
   try { Object.assign(settings, JSON.parse(localStorage.getItem("kbs-audio") || "{}")); } catch (e) {}
+  if (settings.rv !== 2) { settings.rate = 1.25; settings.rv = 2; save(); } // tốc độ đọc mặc định mới: máy đã lưu mức cũ cũng chuyển sang 1,25
 
   function save() { try { localStorage.setItem("kbs-audio", JSON.stringify(settings)); } catch (e) {} }
 
