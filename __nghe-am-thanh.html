@@ -1,0 +1,64 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Nghe thử âm thanh – Di chúc dưới đáy ly</title>
+<style>
+  body { font-family: system-ui, sans-serif; background: #15110f; color: #eee; margin: 0; padding: 16px; }
+  h1 { font-size: 20px; margin: 0 0 4px; }
+  h2 { font-size: 16px; margin: 22px 0 8px; color: #e8b56a; }
+  p { margin: 4px 0 10px; color: #bbb; font-size: 14px; }
+  .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 8px; }
+  button { font-size: 15px; padding: 10px 12px; border-radius: 8px; border: 1px solid #5a4636; background: #2a211b; color: #eee; cursor: pointer; text-align: left; }
+  button:hover { background: #3a2d24; }
+  button.on { background: #6b3f1f; border-color: #e8b56a; }
+  button small { display: block; color: #999; font-size: 12px; margin-top: 2px; }
+  #stop { background: #4a1d1d; }
+</style>
+</head>
+<body>
+<h1>Nghe thử âm thanh – Di chúc dưới đáy ly</h1>
+<p>Bấm một nút để nghe. Nhạc nền lặp mãi cho tới khi chọn nhạc khác hoặc bấm “Tắt nhạc nền”.</p>
+
+<h2>Nhạc nền theo cảnh</h2>
+<div class="grid" id="amb"></div>
+<p><button id="stop">Tắt nhạc nền</button></p>
+
+<h2>Hiệu ứng</h2>
+<div class="grid" id="sfx"></div>
+
+<h2>Giọng dẫn</h2>
+<div class="grid" id="voice"></div>
+
+<script src="audio.js"></script>
+<script>
+  const AMB = {
+    cellar: "Hầm rượu (mở đầu)", dark: "Mất điện", investigate: "Điều tra", heart: "Nhịp tim, căng thẳng",
+    climax: "Cao trào", voteroom: "Bỏ phiếu", revealroom: "Lật mặt hung thủ",
+    endGood: "Kết thúc tốt", endPartial: "Kết thúc một phần", endBad: "Kết thúc xấu",
+  };
+  const SFX = {
+    glassSet: "Đặt 5 ly lên cảm biến", lockSlam: "Cửa thép đóng sập", staticBurst: "Loa rè", relayOff: "Cúp điện",
+    trapdoor: "Cửa sập, người ngã", powerOn: "Có điện lại", sealTear: "Xé niêm phong", dataUnlock: "Mở khóa dữ liệu",
+    tinnitus: "Ù tai", bioAlarm: "Báo động sinh học", tableSlam: "Đập bàn", evilLock: "Khóa điện tử",
+    scanDeny: "Quét bị từ chối", clockKnock: "Chuông đồng hồ", safeOpen: "Mở két", failAlarm: "Báo động thất bại",
+    voteLock: "Chốt phiếu", shutter: "Chụp ảnh", rewind: "Tua băng", glassClink: "Cụng ly", sirens: "Còi cảnh sát",
+    typingEscape: "Gõ phím thoát", shoes: "Bước chân", override: "Ghi đè hệ thống", doorClose: "Đóng cửa",
+  };
+  const A = window.KbsAudio;
+  A.setCase("di-chuc-duoi-day-ly");
+  const mk = (box, label, sub, fn) => {
+    const b = document.createElement("button"); b.innerHTML = label + "<small>" + sub + "</small>";
+    b.onclick = () => { A.init(); fn(b); }; document.getElementById(box).appendChild(b); return b;
+  };
+  Object.entries(AMB).forEach(([k, v]) => mk("amb", v, k, (b) => {
+    document.querySelectorAll("#amb button").forEach((x) => x.classList.remove("on")); b.classList.add("on"); A.setAmbience(k);
+  }));
+  document.getElementById("stop").onclick = () => { A.setAmbience("none"); document.querySelectorAll("#amb button").forEach((x) => x.classList.remove("on")); };
+  Object.entries(SFX).forEach(([k, v]) => mk("sfx", v, k, () => A.play(k)));
+  [["intro-0", "Câu mở đầu", "slow", null], ["intro-9", "Lời “V.” qua loa trần", "old", "old"]].forEach(([id, label, mood, voice]) =>
+    mk("voice", label, id, () => { A.init(); A.settings.voice = true; A.speak("…", { audio: id, mood, voice }); }));
+</script>
+</body>
+</html>

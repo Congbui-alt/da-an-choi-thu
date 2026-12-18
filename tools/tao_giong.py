@@ -1,8 +1,12 @@
-# Tạo giọng dẫn truyện (file mp3) cho một vụ án bằng Google Cloud TTS hoặc Azure TTS (cả hai có gói miễn phí hằng tháng).
+# Tạo giọng dẫn truyện (file mp3) cho một vụ án bằng edge-tts (không cần khóa), Google Cloud TTS hoặc Azure TTS.
 # File ra: audio/<vụ>/<nhóm>-<số>.mp3 + manifest.json (game tự dùng, không cần sửa code).
 #
 # Khóa API đặt qua biến môi trường, KHÔNG ghi vào file:
 #   Google: GOOGLE_TTS_KEY            Azure: AZURE_TTS_KEY + AZURE_TTS_REGION (vd. southeastasia)
+#
+# edge-tts: dùng dịch vụ "Đọc to" của Edge, giọng vi-VN-NamMinhNeural, không cần tài khoản:
+#   python -m pip install --user edge-tts
+#   python tools/tao_giong.py --ncc edge --thu 5
 #
 # Ví dụ:
 #   python tools/tao_giong.py --ncc google --liet-ke                 # xem các giọng tiếng Việt
@@ -94,10 +98,26 @@ def azure_tts(key, region, voice, line):
         "X-Microsoft-OutputFormat": "audio-24khz-96kbitrate-mono-mp3", "User-Agent": "kbs-tao-giong"})
 
 
+# ---------- edge-tts (dịch vụ "Đọc to" của Edge) ----------
+def edge_tts_line(voice, line):
+    import edge_tts
+    rate, pitch = MOOD.get(line["mood"], MOOD[None])
+    hz = round(120 * (2 ** (pitch / 12) - 1))  # đổi nửa cung sang Hz quanh giọng nam ~120 Hz
+    import time
+    for lan in range(8):  # dịch vụ đôi khi đóng kết nối giữa chừng: chờ rồi thử lại
+        try:
+            c = edge_tts.Communicate(line["text"], voice, rate="%+d%%" % round((rate - 1) * 100), pitch="%+dHz" % hz)
+            mp3 = b"".join(ch["data"] for ch in c.stream_sync() if ch["type"] == "audio")
+            if mp3: return mp3
+        except Exception as e:
+            if lan == 7: raise
+        time.sleep(2 + lan * 2)
+
+
 def main():
     ap = argparse.ArgumentParser(description="Tạo giọng dẫn truyện cho vụ án")
     ap.add_argument("--vu", default="di-chuc-duoi-day-ly", help="mã vụ án (tên file trong cases/)")
-    ap.add_argument("--ncc", choices=["google", "azure"], required=True, help="nhà cung cấp giọng")
+    ap.add_argument("--ncc", choices=["edge", "google", "azure"], required=True, help="nhà cung cấp giọng")
     ap.add_argument("--giong", help="tên giọng; bỏ trống thì tự chọn giọng nam tốt nhất")
     ap.add_argument("--liet-ke", action="store_true", help="chỉ liệt kê giọng tiếng Việt rồi thoát")
     ap.add_argument("--thu", type=int, help="chỉ tạo N câu đầu để nghe thử")
@@ -105,7 +125,11 @@ def main():
     ap.add_argument("--lam-lai", action="store_true", help="tạo lại cả câu đã có")
     a = ap.parse_args()
 
-    if a.ncc == "google":
+    if a.ncc == "edge":
+        voices = [{"name": "vi-VN-NamMinhNeural", "gender": "MALE"}, {"name": "vi-VN-HoaiMyNeural", "gender": "FEMALE"}]
+        voice = a.giong or "vi-VN-NamMinhNeural"
+        tts = lambda line: edge_tts_line(voice, line)
+    elif a.ncc == "google":
         key = os.environ.get("GOOGLE_TTS_KEY") or sys.exit("Chưa đặt biến môi trường GOOGLE_TTS_KEY")
         voices = google_voices(key)
         voice = a.giong or google_pick(voices)
