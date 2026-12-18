@@ -12,6 +12,71 @@
   function setCase(caseId, onlyFiles) {
     voiceBase = "audio/" + caseId + "/"; filesOnly = !!onlyFiles;
     manifestReady = fetch(voiceBase + "manifest.json", { cache: "no-cache" }).then((r) => (r.ok ? r.json() : {})).then((m) => { manifest = m || {}; }).catch(() => {});
+    // hiệu ứng + nhạc nền bằng file thật (audio/<vụ>/fx.json); vụ không có file này giữ âm thanh tự tạo
+    fetch(voiceBase + "fx.json", { cache: "no-cache" }).then((r) => (r.ok ? r.json() : null)).then((m) => {
+      if (!m) return; fx = { sfx: m.sfx || {}, amb: m.amb || {}, voice: m.voice || {}, v: m.v || "1" };
+      if (ctx) preloadFx();
+      if (ctx && amb.name && fx.amb[amb.name]) { const n = amb.name; amb.name = null; setAmbience(n); } // đang phát nền tự tạo: chuyển sang file
+    }).catch(() => {});
+  }
+
+  // ---------- hiệu ứng / nhạc nền bằng file (audio/<vụ>/fx/*.mp3) ----------
+  // fx.sfx[tên] = { p: [{ f, at, vol, off, dur, rate }], amb }: ghép nhiều file theo thời điểm (giây); amb: đổi nền kèm theo
+  // fx.amb[tên] = [{ f, vol, xf } | { drip: [f…], every, chance, vol }]: các lớp lặp vô hạn, nối vòng bằng chồng mờ xf giây
+  let fx = null; const fxCache = {}; let ambCache = {};
+  const fxUrl = (f) => voiceBase + "fx/" + f + ".mp3?v=" + fx.v;
+  function loadFx(f, cache) {
+    cache = cache || fxCache;
+    if (!cache[f]) cache[f] = fetch(fxUrl(f)).then((r) => { if (!r.ok) throw 0; return r.arrayBuffer(); })
+      .then((ab) => new Promise((ok, no) => ctx.decodeAudioData(ab, ok, no))).catch((e) => { delete cache[f]; throw e; });
+    return cache[f];
+  }
+  function preloadFx() { Object.values(fx.sfx).forEach((e) => (e.p || []).forEach((p) => loadFx(p.f).catch(() => {}))); }
+  function playFx(e) {
+    const t0 = now();
+    (e.p || []).forEach((p) => loadFx(p.f).then((buf) => {
+      const t = Math.max(now(), t0 + (p.at || 0)), off = p.off || 0, dur = Math.min(p.dur || buf.duration, buf.duration - off);
+      const s = ctx.createBufferSource(), g = gain(p.vol == null ? 1 : p.vol); s.buffer = buf; if (p.rate) s.playbackRate.value = p.rate;
+      s.connect(g); g.connect(sfxBus);
+      if (p.dur) { const fo = Math.min(0.6, dur / 3); g.gain.setValueAtTime(g.gain.value, t + dur - fo); g.gain.linearRampToValueAtTime(0.0001, t + dur); }
+      s.start(t, off, dur + 0.05);
+    }).catch(() => {}));
+    if (e.amb) setAmbience(e.amb);
+  }
+  // một lớp nền lặp: mỗi vòng chồng mờ với vòng sau xf giây nên không nghe chỗ nối
+  function loopLayer(L, name) {
+    const g = gain(0); g.connect(ambBus); amb.nodes.push(g);
+    loadFx(L.f, ambCache).then((buf) => {
+      if (amb.name !== name) return;
+      g.gain.setTargetAtTime(L.vol == null ? 1 : L.vol, now(), 1.2);
+      const xf = Math.min(L.xf == null ? 3 : L.xf, buf.duration / 4);
+      const one = (when, first) => {
+        if (amb.name !== name) return;
+        const s = ctx.createBufferSource(), sg = gain(first ? 1 : 0); s.buffer = buf; s.connect(sg); sg.connect(g);
+        const end = when + buf.duration;
+        if (!first) { sg.gain.setValueAtTime(0.0001, when); sg.gain.linearRampToValueAtTime(1, when + xf); }
+        sg.gain.setValueAtTime(1, end - xf); sg.gain.linearRampToValueAtTime(0.0001, end);
+        s.start(when); s.stop(end + 0.05); amb.nodes.push(s);
+        amb.timers.push(setTimeout(() => one(end - xf), Math.max(0, (end - xf - now() - 1.5) * 1000)));
+      };
+      one(now() + 0.05, true);
+    }).catch(() => {});
+  }
+  // giọt nước / tiếng lẻ phát ngẫu nhiên
+  function sprinkle(L) {
+    amb.timers.push(setInterval(() => {
+      if (Math.random() > (L.chance == null ? 0.5 : L.chance)) return;
+      const f = L.drip[Math.floor(Math.random() * L.drip.length)];
+      loadFx(f).then((buf) => {
+        const s = ctx.createBufferSource(), g = gain((L.vol || 0.3) * (0.6 + Math.random() * 0.4)); s.buffer = buf;
+        s.playbackRate.value = 0.85 + Math.random() * 0.3; s.connect(g); g.connect(ambBus); s.start();
+      }).catch(() => {});
+    }, (L.every || 5) * 1000));
+  }
+  function setAmbienceFx(name) {
+    const keep = {}; fx.amb[name].forEach((L) => { if (L.f && ambCache[L.f]) keep[L.f] = ambCache[L.f]; });
+    ambCache = keep; // chỉ giữ nhạc của cảnh đang phát cho nhẹ máy (iPhone)
+    fx.amb[name].forEach((L) => (L.drip ? sprinkle(L) : loopLayer(L, name)));
   }
   const hasFile = (id) => !!(id && manifest[id]);
   function loadBuf(id) {
@@ -20,10 +85,24 @@
     return bufCache[id];
   }
   function preload(ids) { init(); if (ctx) ids.filter(hasFile).forEach((id) => loadBuf(id).catch(() => {})); }
-  function playFile(id) {
+  // giọng phát qua loa âm trần (vd. băng ghi âm của "V."): cắt trầm, cắt bổng, hơi rè
+  let speakerIn = null;
+  function speakerChain() {
+    if (speakerIn) return speakerIn;
+    const hp = filt("highpass", 320, 0.7), lp = filt("lowpass", 3400, 0.9), mid = filt("peaking", 1500);
+    mid.gain.value = 5; mid.Q.value = 0.8;
+    const sh = ctx.createWaveShaper(), n = 1024, curve = new Float32Array(n);
+    for (let i = 0; i < n; i++) { const x = (i / (n - 1)) * 2 - 1; curve[i] = Math.tanh(2.2 * x) / Math.tanh(2.2); }
+    sh.curve = curve;
+    const g = gain(0.85);
+    hp.connect(mid); mid.connect(sh); sh.connect(lp); lp.connect(g); g.connect(voiceBus);
+    return (speakerIn = hp);
+  }
+  function playFile(id, opts) {
     return loadBuf(id).then((buf) => new Promise((resolve) => {
       if (curSrc) try { curSrc.stop(); } catch (e) {}
-      const s = ctx.createBufferSource(); s.buffer = buf; s.connect(voiceBus); curSrc = s;
+      const fxName = fx && opts && opts.voice && fx.voice[opts.voice]; // vụ có fx.json: { voice: { old: "speaker" } }
+      const s = ctx.createBufferSource(); s.buffer = buf; s.connect(fxName === "speaker" ? speakerChain() : voiceBus); curSrc = s;
       ambBus.gain.setTargetAtTime(ambLevel() * 0.33, now(), 0.3); // hạ âm nền khi có lời
       s.onended = () => { if (curSrc === s) { curSrc = null; ambBus.gain.setTargetAtTime(ambLevel(), now(), 0.8); } resolve(); };
       s.start();
@@ -69,6 +148,7 @@
       const f = ctx.sampleRate; // nối mượt đầu cuối để vòng lặp không bị "tách"
       for (let i = 0; i < f * 0.05; i++) { const k = i / (f * 0.05); x[i] = x[i] * k + x[x.length - Math.floor(f * 0.05) + i] * (1 - k); }
     }
+    if (fx) preloadFx();
   }
 
   const now = () => ctx.currentTime;
@@ -301,6 +381,7 @@
   function setAmbience(name) {
     if (!ctx || amb.name === name) return;
     stopAmbience(); amb.name = name;
+    if (fx && fx.amb[name]) return setAmbienceFx(name);
     if (name === "storm") {
       rain(0.3); drone(0.12); eerie(0.05);
       amb.timers.push(setInterval(() => { if (Math.random() < 0.35) { SFX.thunder(); window.dispatchEvent(new CustomEvent("kbs-vfx", { detail: "lightning" })); } }, 22000));
@@ -357,7 +438,8 @@
   function pickVoice() {
     if (!window.speechSynthesis) return null;
     const vs = speechSynthesis.getVoices().filter((v) => /^vi/i.test(v.lang));
-    const rank = (v) => (/natural|online|neural/i.test(v.name) ? 0 : 1) + (/google/i.test(v.name) ? 0 : 0.5);
+    // ưu tiên giọng nam trầm cho không khí trinh thám (Edge: NamMinh; Windows: An), rồi tới giọng tự nhiên
+    const rank = (v) => (/nam ?minh|\ban\b/i.test(v.name) ? 0 : 2) + (/natural|online|neural/i.test(v.name) ? 0 : 1) + (/google/i.test(v.name) ? 0 : 0.5);
     vs.sort((a, b) => rank(a) - rank(b));
     viVoice = vs[0] || null; return viVoice;
   }
@@ -377,8 +459,8 @@
     opts = opts || {};
     return new Promise((resolve) => {
       if (!settings.voice || !text) return resolve();
-      if (filesOnly) { if (ctx && hasFile(opts.audio)) playFile(opts.audio).then(resolve, resolve); else resolve(); return; }
-      if (ctx && hasFile(opts.audio)) { playFile(opts.audio).then(resolve, () => speakBrowser(text, opts).then(resolve)); return; }
+      if (filesOnly) { if (ctx && hasFile(opts.audio)) playFile(opts.audio, opts).then(resolve, resolve); else resolve(); return; }
+      if (ctx && hasFile(opts.audio)) { playFile(opts.audio, opts).then(resolve, () => speakBrowser(text, opts).then(resolve)); return; }
       if (claudeTts) {
         claudeTts.speak(text, { language: "vi", voice: opts.voice === "old" ? "rounded" : "glassy", rate: settings.rate })
           .then(resolve, () => { claudeTts = null; speakBrowser(text, opts).then(resolve); });
@@ -393,16 +475,29 @@
         // Không có giọng Việt: chờ theo độ dài câu để phụ đề kịp đọc.
         return setTimeout(resolve, Math.min(9000, 900 + text.length * 55));
       }
-      const u = new SpeechSynthesisUtterance(text);
-      u.voice = viVoice; u.lang = viVoice.lang;
       const M = { calm: [1, 0.9], slow: [0.85, 0.8], tense: [1.05, 0.95], shock: [1.12, 1.1], whisper: [0.8, 0.75], old: [0.82, 0.6] }[opts.mood || (opts.voice === "old" ? "old" : "calm")] || [1, 0.9];
-      u.rate = settings.rate * M[0];
-      u.pitch = M[1];
-      u.volume = Math.min(1, settings.volume + 0.2);
-      let done = false; const fin = () => { if (!done) { done = true; resolve(); } };
-      u.onend = fin; u.onerror = fin;
-      setTimeout(fin, 4000 + text.length * 120); // chốt an toàn
-      speechSynthesis.speak(u);
+      const tok = speakingToken;
+      let done = false, safety = null; const fin = () => { if (!done) { done = true; clearTimeout(safety); resolve(); } };
+      // Giọng đọc qua mạng (vd. NamMinh trên Edge) hay hỏng câu đầu tiên sau một lúc im lặng:
+      // báo lỗi "synthesis-failed" hoặc kẹt mãi không phát. Khi đó hủy rồi đọc lại một lần.
+      const attempt = (n) => {
+        const u = new SpeechSynthesisUtterance(text);
+        u.voice = viVoice; u.lang = viVoice.lang; u.rate = settings.rate * M[0]; u.pitch = M[1]; u.volume = Math.min(1, settings.volume + 0.2);
+        let started = false, gone = false;
+        const retry = () => {
+          if (gone || done) return; gone = true;
+          if (tok !== speakingToken) return fin(); // đã có lời dẫn khác chen vào
+          if (n >= 1) { try { speechSynthesis.cancel(); } catch (e) {} return fin(); } // thử lại vẫn hỏng: bỏ câu này, gỡ kẹt cho câu sau
+          try { speechSynthesis.cancel(); } catch (e) {}
+          setTimeout(() => (done || tok !== speakingToken ? fin() : attempt(n + 1)), 300);
+        };
+        u.onstart = () => { started = true; clearTimeout(safety); safety = setTimeout(fin, 4000 + text.length * 120); }; // chốt an toàn
+        u.onend = () => { if (!gone) fin(); };
+        u.onerror = (e) => { if (gone) return; if (!started && e.error !== "interrupted" && e.error !== "canceled") retry(); else { gone = true; fin(); } };
+        clearTimeout(safety); safety = setTimeout(() => { if (!started) retry(); }, 5000); // 5 giây chưa phát ra tiếng: coi như kẹt
+        speechSynthesis.speak(u);
+      };
+      attempt(0);
     });
   }
   function stopSpeech() {
@@ -429,7 +524,11 @@
     onLine && onLine(null);
   }
 
-  function play(name) { init(); if (ctx && SFX[name]) try { SFX[name](); } catch (e) { console.warn(e); } }
+  function play(name) {
+    init(); if (!ctx) return;
+    if (fx && fx.sfx[name]) return playFx(fx.sfx[name]); // có file thật cho tiếng này
+    if (SFX[name]) try { SFX[name](); } catch (e) { console.warn(e); }
+  }
 
   window.KbsAudio = {
     init, play, setAmbience, narrate, setCase, preload, speak, stopSpeech, voiceInfo, settings,

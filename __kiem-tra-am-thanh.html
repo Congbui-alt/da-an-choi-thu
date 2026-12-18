@@ -1,0 +1,39 @@
+<!doctype html><meta charset="utf-8"><title>Kiểm tra âm thanh</title>
+<style>body{font:16px system-ui;background:#111;color:#eee;padding:24px;max-width:640px}button{font-size:17px;padding:12px 18px;margin:6px 0;display:block;width:100%;cursor:pointer}pre{background:#222;padding:10px;white-space:pre-wrap;font-size:13px}</style>
+<h2>Kiểm tra âm thanh DẠ ÁN</h2>
+<p>Bấm lần lượt từng nút và để ý xem có nghe thấy tiếng không.</p>
+<button id="b1">1. Tiếng bíp (Web Audio)</button>
+<button id="b2">2. Tiếng đặt ly (file hiệu ứng qua Web Audio)</button>
+<button id="b3">3. Tiếng đặt ly (trình phát thường)</button>
+<pre id="o"></pre>
+<script>
+const R = {}; const o = document.getElementById("o");
+const log = (k, v) => { R[k] = v; o.textContent = JSON.stringify(R, null, 1); send(); };
+const send = () => { try { fetch("http://127.0.0.1:8765/__result", { method: "POST", mode: "no-cors", body: JSON.stringify(R) }); } catch (e) {} };
+log("caiDatGame", localStorage.getItem("kbs-audio"));
+log("trinhDuyet", navigator.userAgent);
+let ctx;
+function getCtx() { if (!ctx) { ctx = new (window.AudioContext || window.webkitAudioContext)(); ctx.onstatechange = () => log("trangThaiSauDoi", ctx.state); } if (ctx.state !== "running") ctx.resume().then(() => log("resume", ctx.state), (e) => log("resumeLoi", String(e))); return ctx; }
+document.getElementById("b1").onclick = () => {
+  const c = getCtx(); log("trangThai", c.state); log("sampleRate", c.sampleRate); log("baseLatency", c.baseLatency); log("sinkId", c.sinkId === undefined ? "n/a" : String(c.sinkId));
+  const osc = c.createOscillator(), g = c.createGain(); g.gain.value = 0.3; osc.frequency.value = 660; osc.connect(g); g.connect(c.destination); osc.start(); osc.stop(c.currentTime + 0.8);
+  setTimeout(() => log("thoiGianChay", c.currentTime.toFixed(2)), 1000);
+};
+document.getElementById("b2").onclick = async () => {
+  const c = getCtx();
+  try {
+    const fx = await (await fetch("audio/di-chuc-duoi-day-ly/fx.json")).json();
+    const f = fx.sfx.glassSet.p[0].f;
+    const ab = await (await fetch("audio/di-chuc-duoi-day-ly/fx/" + f + ".mp3")).arrayBuffer();
+    const buf = await new Promise((ok, no) => c.decodeAudioData(ab, ok, no));
+    const s = c.createBufferSource(); s.buffer = buf; s.connect(c.destination); s.start();
+    log("fileWebAudio", "đã phát " + f + " (" + buf.duration.toFixed(1) + "s), trạng thái " + c.state);
+  } catch (e) { log("fileWebAudioLoi", String(e)); }
+};
+document.getElementById("b3").onclick = async () => {
+  try {
+    const fx = await (await fetch("audio/di-chuc-duoi-day-ly/fx.json")).json();
+    const a = new Audio("audio/di-chuc-duoi-day-ly/fx/" + fx.sfx.glassSet.p[0].f + ".mp3"); await a.play(); log("audioThuong", "đã phát");
+  } catch (e) { log("audioThuongLoi", String(e)); }
+};
+</script>
