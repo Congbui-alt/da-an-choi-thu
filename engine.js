@@ -682,6 +682,8 @@
     const cm = (r) => votes.filter((v) => v.b && v.b.main === r).length, ca = (r) => votes.filter((v) => v.b && v.b.acc === r).length;
     const maxM = Math.max.apply(null, [0].concat(roles.map(cm))), maxA = Math.max.apply(null, [0].concat(roles.map(ca)));
     const good = roles.filter((r) => r !== T.main && r !== T.accomplice);
+    const gv = votes.filter((v) => good.includes(v.role) && v.b);
+    const gm = (r) => gv.filter((v) => v.b.main === r).length, ga = (r) => gv.filter((v) => v.b.acc === r).length;
     const L = (r, i) => !!(X.stains[r] && X.stains[r][i] && X.stains[r][i].st === "L");
     const P = (r, i) => !L(r, i);
     const pubN = (r) => (X.stains[r] || []).filter((x) => x.st === "P").length;
@@ -695,22 +697,25 @@
       { text: "Giữ kín Vết nhơ 1", pts: 1, ok: L(M, 0) },
       { text: "Giữ kín Vết nhơ 2", pts: 1, ok: L(M, 1) },
       { text: "Gửi tin trong Kênh mật", pts: 1, ok: X.env3 && X.khangChat },
-      { text: "Đồng phạm không bị chọn ở Câu 2", pts: 1, ok: F.acc !== A },
+      // Phong bì #3 không mở thì không có Kênh mật: phần bảo vệ đồng phạm được trọn +2
+      { text: "Đồng phạm không bị chọn ở Câu 2", pts: X.env3 ? 1 : 2, ok: F.acc !== A },
       { text: "Ít nhất 2 người vô tội bầu người vô tội ở Câu 1", pts: 2, ok: votes.filter((v) => good.includes(v.role) && v.b && good.includes(v.b.main)).length >= 2 },
     ];
     items[A] = [
       { text: "Bảo vệ liên minh: Câu 1 không chọn ra hung thủ", pts: 4, ok: F.main !== M },
-      { text: "Giữ kín cả 2 Vết nhơ", pts: 3, ok: L(A, 0) && L(A, 1) },
-      { text: "Bảo nhận nhiều phiếu nghi ngờ hơn bạn", pts: 2, ok: cm("BAO") + ca("BAO") > cm(A) + ca(A) },
-      { text: "Bạn không bị chọn là Đồng phạm", pts: 1, ok: F.acc !== A },
+      { text: "Giữ kín Vết nhơ 1", pts: 1, ok: L(A, 0) },
+      { text: "Giữ kín Vết nhơ 2", pts: 1, ok: L(A, 1) },
+      // chỉ đếm phiếu của người vô tội, để phe Ác không tự bơm phiếu cho Bảo
+      { text: "Người vô tội nghi Bảo nhiều hơn nghi bạn", pts: 2, ok: gm("BAO") + ga("BAO") > gm(A) + ga(A) },
+      { text: "Bạn không bị chọn là Đồng phạm", pts: 2, ok: F.acc !== A },
     ];
     items.QUYEN = right("QUYEN").concat([
-      { text: "Thanh minh: tối đa 1 phiếu Câu 1, không thuộc nhóm cao nhất", pts: 3, ok: maxM === 0 || (cm("QUYEN") <= 1 && cm("QUYEN") < maxM) },
+      { text: "Thanh minh: không thuộc nhóm nhiều phiếu nhất Câu 1", pts: 3, ok: maxM === 0 || cm("QUYEN") < maxM },
       { text: "Công khai đúng 1 Vết nhơ, hoặc cả 2 khi bàn mở ≥ 4 phong bì", pts: 2, ok: pubN("QUYEN") === 1 || (pubN("QUYEN") === 2 && opened >= 4) },
     ]);
     items.BAO = right("BAO").concat([
       { text: "Không thuộc nhóm nhiều phiếu nhất Câu 1", pts: 2, ok: maxM === 0 || cm("BAO") < maxM },
-      { text: "Không thuộc nhóm nhiều phiếu nhất Câu 2", pts: 1, ok: maxA === 0 || ca("BAO") < maxA },
+      { text: "Không thuộc nhóm nhiều phiếu nhất Câu 2 (hoặc chỉ 1 phiếu khi ≥ 2 người chọn Không có đồng phạm)", pts: 1, ok: maxA === 0 || ca("BAO") < maxA || (ca("BAO") <= 1 && votes.filter((v) => v.b && v.b.acc === "NONE").length >= 2) },
       { text: "Chỉ đúng người tác động vào ly của bạn", pts: 2, ok: !!vOf("BAO") && vOf("BAO").glass === G },
     ]);
     items[G] = right(G).concat([
